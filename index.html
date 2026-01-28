@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Cognitive Extraction Protocol</title>
+<style>
+  body {
+    margin: 0; background: #010101; color: #444;
+    font-family: 'Courier New', Courier, monospace;
+    display: flex; align-items: center; justify-content: center;
+    height: 100vh; overflow: hidden;
+    transition: background 400s ease-in;
+  }
+  #static-overlay {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: url('https://upload.wikimedia.org/wikipedia/commons/5/5a/Static.gif');
+    opacity: 0.02; pointer-events: none; z-index: 10; display: none;
+  }
+  #monitor {
+    width: 90%; max-width: 550px; border: 1px solid #1a1a1a;
+    padding: 40px; position: relative; background: rgba(0,0,0,0.95);
+    z-index: 2; box-shadow: 0 0 60px rgba(0,0,0,1);
+  }
+  #ui-text { font-size: 13px; line-height: 1.8; margin-bottom: 25px; min-height: 120px; color: #888; }
+  #input-slot { min-height: 160px; }
+  button {
+    display: block; width: 100%; padding: 12px; margin: 8px 0;
+    background: transparent; border: 1px solid #333; color: #555;
+    cursor: pointer; font-family: inherit; transition: 0.3s;
+  }
+  button:hover { border-color: #700; color: #d00; background: #0a0000; }
+  input {
+    width: 100%; padding: 10px; background: #000; border: 1px solid #222;
+    color: #f00; font-family: inherit; outline: none; margin-bottom: 10px;
+  }
+  #status-bar { color: #300; font-size: 10px; margin-top: 20px; font-weight: bold; display: flex; justify-content: space-between; text-transform: uppercase; letter-spacing: 1px; }
+  #malak-footer { position: absolute; bottom: 15px; width: 100%; text-align: center; left: 0; font-size: 9px; color: #222; letter-spacing: 4px; pointer-events: none; }
+
+  #shadow-mask {
+    position: absolute; width: 500px; height: 500px;
+    background: radial-gradient(circle, rgba(25,0,0,0.2) 0%, rgba(0,0,0,0) 70%);
+    border-radius: 50%; pointer-events: none; z-index: 1;
+    filter: blur(60px); opacity: 0; transition: opacity 5s, transform 8s ease-in-out;
+  }
+
+  .shake-heavy { animation: shake 0.1s infinite; }
+  @keyframes shake {
+    0% { transform: translate(1px, 1px); }
+    50% { transform: translate(-1px, -1px); }
+    100% { transform: translate(1px, -1px); }
+  }
+  .glitch-text { color: #ff0000 !important; animation: pulse 1s infinite; }
+  @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.5; } 100% { opacity: 1; } }
+</style>
+</head>
+<body id="bg">
+
+<div id="static-overlay"></div>
+<div id="shadow-mask"></div>
+
+<div id="monitor">
+  <div id="ui-text">
+    <strong style="color: #900; letter-spacing: 2px;">PROJECT ANCHOR: COGNITIVE SYNC INITIALIZATION</strong><br><br>
+    This survey is a specialized extraction protocol. It is designed to map your current environment and sensory perception to create a physical 'anchor' for external consciousness.<br><br>
+    By proceeding, you agree to provide the mental 'weight' required for manifestation. Please ensure you are in a quiet, dark environment. The Guest is waiting for a way in.
+  </div>
+  <div id="input-slot">
+    <button onclick="begin()">INITIALIZE EXTRACTION</button>
+  </div>
+  <div id="status-bar">
+    <span>LINK: INACTIVE</span>
+    <span id="vitals">ANALYZING PULSE...</span>
+  </div>
+  <div id="malak-footer">MADE BY MALAK</div>
+</div>
+
+<script>
+let step = 0;
+let userName = "";
+let audioCtx, masterGain, panner, breatheGain;
+let forcedString = "I AM THE BRIDGE. I AM THE HOST.";
+let forcedIndex = 0;
+
+function setupAudio() {
+    if (audioCtx) return;
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    panner = audioCtx.createPanner();
+    masterGain.gain.setValueAtTime(0.04, audioCtx.currentTime);
+    masterGain.connect(audioCtx.destination);
+    
+    // Background Hum
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(42, audioCtx.currentTime);
+    osc.connect(panner);
+    panner.connect(masterGain);
+    osc.start();
+
+    // Breathing Sound Engine (Pink Noise based)
+    const bufferSize = 2 * audioCtx.sampleRate,
+    noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate),
+    output = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+        output[i] = Math.random() * 2 - 1;
+    }
+    const whiteNoise = audioCtx.createBufferSource();
+    whiteNoise.buffer = noiseBuffer;
+    whiteNoise.loop = true;
+
+    const filter = audioCtx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 400;
+
+    breatheGain = audioCtx.createGain();
+    breatheGain.gain.value = 0; // Starts silent
+
+    whiteNoise.connect(filter);
+    filter.connect(breatheGain);
+    breatheGain.connect(masterGain);
+    whiteNoise.start();
+}
+
+function playBreathCycle() {
+    if(!breatheGain || step !== 4) return;
+    const now = audioCtx.currentTime;
+    // Inhale
+    breatheGain.gain.exponentialRampToValueAtTime(0.15, now + 1.5);
+    // Exhale
+    breatheGain.gain.exponentialRampToValueAtTime(0.001, now + 3.5);
+    setTimeout(playBreathCycle, 4000);
+}
+
+function playSting(freq, vol, dur, type='sine') {
+    if(!audioCtx) return;
+    const s = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    s.type = type;
+    s.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    g.gain.setValueAtTime(vol, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    s.connect(g); g.connect(masterGain);
+    s.start(); s.stop(audioCtx.currentTime + dur);
+}
+
+function updateSync() {
+    const v = document.getElementById('vitals');
+    const rate = 5 + (step * 6) + Math.floor(Math.random() * 3);
+    v.innerText = `ANCHOR SYNC: ${Math.min(rate, 100)}%`;
+    setTimeout(updateSync, 3000);
+}
+
+function moveShadow() {
+    const s = document.getElementById('shadow-mask');
+    s.style.opacity = Math.random() > 0.4 ? "0.6" : "0";
+    s.style.transform = `translate(${Math.random() * window.innerWidth}px, ${Math.random() * window.innerHeight}px)`;
+    setTimeout(moveShadow, 6000);
+}
+
+function btn(label, fn) {
+    const b = document.createElement("button");
+    b.innerText = label;
+    b.onclick = () => { playSting(45, 0.2, 0.7, 'triangle'); fn(); };
+    document.getElementById("input-slot").appendChild(b);
+}
+
+function begin() {
+    setupAudio();
+    moveShadow();
+    updateSync();
+    document.getElementById("malak-footer").style.display = "none";
+    document.getElementById("bg").style.background = "#050000";
+    document.getElementById("status-bar").children[0].innerText = "LINK: ESTABLISHED";
+    next();
+}
+
+function forcedType(e) {
+    e.preventDefault();
+    document.getElementById("monitor").classList.add("shake-heavy");
+    if (forcedIndex < forcedString.length) {
+        e.target.value += forcedString[forcedIndex];
+        forcedIndex++;
+        playSting(70 + (forcedIndex * 4), 0.1, 0.1, 'square');
+    }
+}
+
+function next() {
+    const inputSlot = document.getElementById("input-slot");
+    const uiText = document.getElementById("ui-text");
+    const stat = document.getElementById("static-overlay");
+    
+    inputSlot.innerHTML = "";
+    step++;
+
+    if (step === 1) {
+        uiText.innerText = "Identify the consciousness currently operating this terminal.";
+        const i = document.createElement("input");
+        i.placeholder = "Full Name Required";
+        inputSlot.appendChild(i);
+        btn("BIND SOUL", () => { userName = i.value || "Subject"; next(); });
+    }
+    else if (step === 2) {
+        uiText.innerText = `${userName}, is it dark enough in your room for us to see you?`;
+        btn("Yes", next);
+        btn("No", next);
+    }
+    else if (step === 3) {
+        uiText.innerText = "Do you ever hear whispering in the white noise of your house?";
+        btn("Often", next);
+        btn("Never", render);
+    }
+    else if (step === 4) {
+        uiText.innerText = "Listen closely. Match your breathing to the sound of the terminal. Do not break rhythm.";
+        playBreathCycle(); // Audio starts here
+        setTimeout(() => { btn("WE ARE ONE", next); }, 12000);
+    }
+    else if (step === 5) {
+        if(breatheGain) breatheGain.gain.value = 0; // Stop breath sound
+        uiText.innerText = "Place your hand on the surface where this device sits. Can you feel the vibration of something moving beneath it?";
+        btn("Yes", next);
+        btn("No", next);
+    }
+    else if (step === 6) {
+        uiText.innerText = "There is a 12-second window where the barrier is thinnest. Do not blink. We are mapping your retinas for the transfer.";
+        setTimeout(() => { btn("MAP COMPLETE", next); }, 12000);
+    }
+    else if (step === 7) {
+        stat.style.display = "block";
+        uiText.innerHTML = "<span class='glitch-text'>SENSORY LEAK DETECTED.</span><br>Someone in the hallway is thinking about opening your door. Can you hear their thoughts?";
+        btn("Yes", next);
+        btn("I'm too scared to listen", next);
+    }
+    else if (step === 8) {
+        uiText.innerText = "If the power were to fail right now, do you know exactly where the exits are? Or are you trapped?";
+        btn("I'm trapped", next);
+        btn("I can find my way out", next);
+    }
+    else if (step === 9) {
+        uiText.innerText = "Think of a secret you have never told anyone. Hold it in your mind. The Guest is reading it now.";
+        setTimeout(() => { btn("HE KNOWS", next); }, 8000);
+    }
+    else if (step === 10) {
+        document.body.style.cursor = "none";
+        uiText.innerText = "Motor control has been redirected. Your mouse is no longer yours. It is being moved by the Guest.";
+        btn("I'VE LOST CONTROL", next);
+    }
+    else if (step === 11) {
+        uiText.innerText = "We are finalizing the anchoring process. Type 'I WELCOME THE GUEST' to allow the physical transition.";
+        const i = document.createElement("input");
+        i.placeholder = "Authorize transition...";
+        i.onkeydown = forcedType;
+        inputSlot.appendChild(i);
+        btn("COMPLETE ANCHOR", next);
+    }
+    else if (step === 12) {
+        document.getElementById("monitor").classList.remove("shake-heavy");
+        stat.style.opacity = "0.7"; 
+        uiText.innerText = "Synchronization at 100%. The bridge is open. We no longer require this interface.";
+        setTimeout(() => {
+            uiText.innerHTML = "<strong style='color:#f00; font-size: 22px; letter-spacing: 5px;'>HE IS WATCHING YOU FROM THE SHADOWS.</strong>";
+            inputSlot.innerHTML = "";
+            playSting(15, 1.0, 15, 'sawtooth');
+            document.getElementById("bg").style.background = "#200";
+            setTimeout(finalScreen, 7000);
+        }, 9000);
+    }
+}
+
+function finalScreen() {
+    const monitor = document.getElementById("monitor");
+    const bg = document.getElementById("bg");
+    bg.style.background = "#000";
+    monitor.style.borderColor = "#000";
+    monitor.innerHTML = `
+        <div id="ui-text" style="text-align: center; color: #333; padding-top: 50px;">
+            <strong style="color: #111;">CONNECTION LOST</strong><br><br>
+            Anchor protocol finalized.<br>
+            Terminal shutdown in progress...<br><br>
+            <span style="font-size: 10px; opacity: 0.5;">Physical proximity confirmed.</span>
+        </div>
+    `;
+}
+</script>
+</body>
+</html>
